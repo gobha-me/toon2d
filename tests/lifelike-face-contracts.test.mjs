@@ -16,7 +16,8 @@ function manualEyesOnly() {
 }
 
 function head(state) {
-  const pose = { turn: state.turn, tilt: state.tilt, scale: state.headS };
+  const { turn, tilt, headS, headY } = state;
+  const pose = { turn, tilt, headS, headY };
   for (const [key, value] of Object.entries(pose)) {
     assert.ok(Number.isFinite(value), `${key} is an actual finite public head output`);
   }
@@ -55,30 +56,39 @@ for (const [distraction, ticks] of [[0, 120], [0.7, 600]]) {
 }
 
 test('the first automatic eyes-only fixation leaves the head on its idle trajectory', () => {
-  const idle = manualEyesOnly();
-  const distracted = manualEyesOnly();
+  const idle = new FaceSim();
+  const distracted = new FaceSim();
+  idle.script = false;
+  distracted.script = false;
   distracted.distract = 0.7;
   const initialHead = head(idle.state());
-  let fixationObserved = false;
+  const onsetDeadline = 180;
+  const holdTicks = 12;
+  let holdEndTick;
 
-  // Three simulated seconds include the first spontaneous fixation. Neither
-  // subject receives a manual glance. Later fixations may consume different
-  // random draws, so this comparison ends at the first gaze divergence.
-  for (let tick = 1; tick <= 180; tick += 1) {
+  // Allow three simulated seconds for gaze to move. Then check another 0.2 s,
+  // within the first fixation's documented minimum 0.35 s hold.
+  for (let tick = 1; tick <= (holdEndTick ?? onsetDeadline); tick += 1) {
     idle.step(dt);
     distracted.step(dt);
     const quiet = idle.state();
     const active = distracted.state();
-    assert.deepEqual(head(active), head(quiet), `head differs at tick ${tick}`);
-    if (active.gaze !== quiet.gaze || active.gazeY !== quiet.gazeY) {
-      assert.ok(Number.isFinite(active.gaze) && Number.isFinite(active.gazeY));
-      assert.notDeepEqual(head(quiet), initialHead, 'idle head sway is active');
-      fixationObserved = true;
-      break;
+    const idleHead = head(quiet);
+    assert.deepEqual(head(active), idleHead, `head differs at tick ${tick}`);
+    for (const { gaze, gazeY } of [quiet, active]) {
+      assert.ok(Number.isFinite(gaze) && Number.isFinite(gazeY), `gaze must be finite at tick ${tick}`);
+    }
+    const gazeDiffers = active.gaze !== quiet.gaze || active.gazeY !== quiet.gazeY;
+    if (holdEndTick === undefined && gazeDiffers) {
+      assert.notDeepEqual(idleHead, initialHead, 'idle head sway is active');
+      holdEndTick = tick + holdTicks;
+    }
+    if (holdEndTick !== undefined) {
+      assert.ok(gazeDiffers, `automatic gaze must remain away from idle at tick ${tick}`);
     }
   }
 
-  assert.ok(fixationObserved, 'automatic distraction must actually move the eyes');
+  assert.notEqual(holdEndTick, undefined, 'automatic distraction must actually move the eyes');
 });
 
 // Public expression-atlas order: happy, angry, surprised, sad, distressed,

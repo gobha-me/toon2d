@@ -43,6 +43,8 @@ for (const name of ['walk', 'run']) {
     assert.ok(gaitSpeed(gait) > 0);
     for (let tick = 0; tick <= 120; tick += 1) {
       const pose = rig.gaitPose(gait, tick / 120, gait.T * tick / 120);
+      assert.ok(Number.isFinite(pose.breath), `${name} breath must be finite at tick ${tick}`);
+      assert.ok(Number.isFinite(pose.sway), `${name} sway must be finite at tick ${tick}`);
       finite(pose);
       finite(rig.matrices(pose));
     }

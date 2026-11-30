@@ -16,8 +16,9 @@ function manualEyesOnly() {
 }
 
 function head(state) {
-  const { turn, tilt, headS, headY } = state;
-  const pose = { turn, tilt, headS, headY };
+  const { turn, tilt, headS, headY, breath, breathAmp } = state;
+  // The shader uses this product for the breathing contribution to head motion.
+  const pose = { turn, tilt, headS, headY, breathing: breath * breathAmp };
   for (const [key, value] of Object.entries(pose)) {
     assert.ok(Number.isFinite(value), `${key} is an actual finite public head output`);
   }
@@ -63,11 +64,12 @@ test('the first automatic eyes-only fixation leaves the head on its idle traject
   distracted.distract = 0.7;
   const initialHead = head(idle.state());
   const onsetDeadline = 180;
-  const holdTicks = 12;
+  const holdTicks = Math.ceil(0.35 / dt);
+  const minimumGazeDistance = 0.1; // About one pixel of horizontal eye travel.
   let holdEndTick;
 
-  // Allow three simulated seconds for gaze to move. Then check another 0.2 s,
-  // within the first fixation's documented minimum 0.35 s hold.
+  // Allow three simulated seconds for gaze to move, then sample through the
+  // documented minimum hold so a fading one-tick gaze impulse cannot pass.
   for (let tick = 1; tick <= (holdEndTick ?? onsetDeadline); tick += 1) {
     idle.step(dt);
     distracted.step(dt);
@@ -78,13 +80,15 @@ test('the first automatic eyes-only fixation leaves the head on its idle traject
     for (const { gaze, gazeY } of [quiet, active]) {
       assert.ok(Number.isFinite(gaze) && Number.isFinite(gazeY), `gaze must be finite at tick ${tick}`);
     }
-    const gazeDiffers = active.gaze !== quiet.gaze || active.gazeY !== quiet.gazeY;
-    if (holdEndTick === undefined && gazeDiffers) {
-      assert.notDeepEqual(idleHead, initialHead, 'idle head sway is active');
+    const gazeDistance = Math.hypot(active.gaze - quiet.gaze, active.gazeY - quiet.gazeY);
+    if (holdEndTick === undefined && gazeDistance >= minimumGazeDistance) {
+      assert.ok(idleHead.turn !== initialHead.turn || idleHead.tilt !== initialHead.tilt,
+        'idle head sway is active');
       holdEndTick = tick + holdTicks;
     }
     if (holdEndTick !== undefined) {
-      assert.ok(gazeDiffers, `automatic gaze must remain away from idle at tick ${tick}`);
+      assert.ok(gazeDistance >= minimumGazeDistance,
+        `automatic gaze must remain away from idle at tick ${tick}, distance ${gazeDistance}`);
     }
   }
 

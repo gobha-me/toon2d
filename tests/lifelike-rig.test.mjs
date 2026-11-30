@@ -16,6 +16,11 @@ function finite(value) {
   else if (value && typeof value === 'object') Object.values(value).forEach(finite);
 }
 
+function checkPoseChannels(pose, context) {
+  assert.ok(Number.isFinite(pose.breath), `${context}: breath must be finite`);
+  assert.ok(Number.isFinite(pose.sway), `${context}: sway must be finite`);
+}
+
 test('the CPU body model imports and constructs without DOM or WebGL', () => {
   assert.equal(typeof globalThis.window, 'undefined');
   assert.equal(typeof globalThis.document, 'undefined');
@@ -30,6 +35,7 @@ test('idle poses and matrices replay deterministically in independent rigs', () 
   for (const time of [0, 1 / 60, 0.25, 1, 5]) {
     const a = left.idlePose(time);
     const b = right.idlePose(time);
+    checkPoseChannels(a, `idle pose at ${time} s`);
     finite(a);
     assert.deepEqual(a, b);
     assert.deepEqual(left.matrices(a), right.matrices(b));
@@ -42,11 +48,16 @@ for (const name of ['walk', 'run']) {
     const gait = GAITS[name];
     assert.ok(gaitSpeed(gait) > 0);
     for (let tick = 0; tick <= 120; tick += 1) {
-      const pose = rig.gaitPose(gait, tick / 120, gait.T * tick / 120);
-      assert.ok(Number.isFinite(pose.breath), `${name} breath must be finite at tick ${tick}`);
-      assert.ok(Number.isFinite(pose.sway), `${name} sway must be finite at tick ${tick}`);
+      const time = gait.T * tick / 120;
+      const pose = rig.gaitPose(gait, tick / 120, time);
+      checkPoseChannels(pose, `${name} pose at tick ${tick}`);
       finite(pose);
       finite(rig.matrices(pose));
+      const idle = rig.idlePose(time);
+      for (const weight of [0, 0.5, 1]) {
+        const blended = Rig.blend(idle, pose, weight);
+        checkPoseChannels(blended, `idle to ${name} blend at tick ${tick}, weight ${weight}`);
+      }
     }
   });
 }

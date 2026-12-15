@@ -33,7 +33,7 @@ face, `palette`) and prints a suggested `rig.draw.face {along, perp}` for the he
   head at the spine end, legs at the hip ±1 px.
 - `rig.sheet = {image: 'sheet.clean.png', parts: 'parts.json'}`; the sheet palette is kept by the quantizer
   automatically (parts.json `palette`), so do not hand-merge colours.
-- Leg length drives everything: `configureBody(rig)` scales hip height, stride and lift. Override with
+- Leg length drives everything: `configureBody(rig)` returns per-character hip height, stride and lift; it no longer mutates shared defaults. Direct pose calls can take that profile as their last argument. Override with
   `rig.body = {hipY, stride, lift, stanceW}` only if needed; keep standing hip-to-ankle ≈ 0.92 × leg length.
 - Draw order: far arm, far leg, near leg, torso, head, near arm (F = near = drawn over the torso). Far limbs darker.
 ```

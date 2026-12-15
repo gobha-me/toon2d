@@ -7,7 +7,7 @@ import { createChain, stepChain } from './springs.js';
 import { blendPose, createSM, fadeWeight, tickSM, transition } from './statemachine.js';
 import { createFootLock, stepFoot } from './footlock.js';
 import { PHYS, createBody, stepBody } from './physics.js';
-import { BODY, configureBody, crouchPose, cycleLength, fallPose, idlePose, jumpPose, landPose, runPose, turnPose } from './poses.js';
+import { configureBody, crouchPose, cycleLength, fallPose, idlePose, jumpPose, landPose, runPose, turnPose } from './poses.js';
 import { createOverlap, faceYaw, handShape, idleLayer, stepBreath, stepHold, stepOverlap, stepTurnKick } from './antipuppet.js';
 import {
   approachParams, composeFace, createBlink, createDirector, lookAt, mixExpressions, neutralParams, pinExpression, stepBlink, stepDirector,
@@ -22,11 +22,11 @@ export function defaultFlags() {
 export const on = (flags, name) => !!(flags.ap && flags[name]);
 
 export function createCharacter(rigJson, expressions, opts = {}) {
-  configureBody(rigJson);
   const rig = buildRig(rigJson);
   const seed = opts.seed ?? 1;
   return {
     rig,
+    proportions: configureBody(rigJson),
     presets: expressions?.expressions,
     reactions: expressions?.reactions,
     flags: { ...defaultFlags(), ...(opts.flags || {}) },
@@ -79,36 +79,36 @@ function wantedState(ch, dir, landed) {
   return 'idle';
 }
 
-function hurtPose(t) {
-  const p = landPose(0, 0.3);
+function hurtPose(t, proportions) {
+  const p = landPose(0, 0.3, proportions);
   return { ...p, angles: { ...p.angles, spine: -0.35, head: 0.3, armUF: -0.9, armUB: -0.4 }, squash: 0.1 * Math.exp(-t * 8) };
 }
 
 function poseFor(ch, state, t) {
-  const b = ch.body;
+  const { body: b, proportions } = ch;
   // Take-off crouch wins over idle/run/turn while the squat ticks down (physics still grounded).
   if (b.pendingJump && b.squat > 0 && b.grounded) {
     // Progress 0→1 over the squat; ease into depth and hold deepest near release.
     const u = b.squatMax > 0 ? 1 - (b.squat - 1) / b.squatMax : 1;
     const amount = Math.min(1, u * 1.35);
-    return crouchPose(amount, Math.abs(b.vx) / 80);
+    return crouchPose(amount, Math.abs(b.vx) / 80, proportions);
   }
   switch (state) {
     case 'run':
-      return runPose(ch.phase, clamp(Math.abs(b.vx) / 80, 0.25, 1), on(ch.flags, 'asym') ? 1 : 0);
+      return runPose(ch.phase, clamp(Math.abs(b.vx) / 80, 0.25, 1), on(ch.flags, 'asym') ? 1 : 0, proportions);
     case 'turn':
-      return turnPose(t);
+      return turnPose(t, proportions);
     case 'jump':
-      return jumpPose(t, b.vy);
+      return jumpPose(t, b.vy, proportions);
     case 'fall':
-      return fallPose(t, b.vy);
+      return fallPose(t, b.vy, proportions);
     case 'land':
-      return landPose(t, ch.landStrength);
+      return landPose(t, ch.landStrength, proportions);
     case 'hurt':
-      return hurtPose(t);
+      return hurtPose(t, proportions);
     default: {
       const layer = on(ch.flags, 'idle') ? idleLayer(ch.t, ch.seed) : {};
-      return idlePose(t, layer);
+      return idlePose(t, layer, proportions);
     }
   }
 }
@@ -149,7 +149,7 @@ export function stepCharacter(ch, input, dt, level, extEvents = []) {
   ch.kick = on(ch.flags, 'turn') ? stepTurnKick(ch.kick, flipped, dt) : 0;
 
   // --- distance-locked run phase (cycle = 2 * stride => stance foot has zero slip)
-  if (ch.sm.state === 'run') ch.phase = (ch.phase + (Math.abs(ch.body.vx) * dt) / cycleLength()) % 1;
+  if (ch.sm.state === 'run') ch.phase = (ch.phase + (Math.abs(ch.body.vx) * dt) / cycleLength(ch.proportions)) % 1;
 
   // --- pose (upper body held on 2s/3s; feet proposals every tick)
   const fresh = poseFor(ch, ch.sm.state, ch.sm.t);
@@ -192,7 +192,7 @@ export function stepCharacter(ch, input, dt, level, extEvents = []) {
   for (const side of ['F', 'B']) {
     // B1: during crouch keep planted feet within a wider drift so a deepening hip does not unplant.
     const r = stepFoot(ch.feetState[side], pose.feet[side], root, ch.facing, dt, {
-      groundY: BODY.ankleY,
+      groundY: ch.proportions.ankleY,
       maxDrift: crouching ? 12 : 5,
     });
     ch.feetState[side] = r.state;

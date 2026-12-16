@@ -46,10 +46,8 @@ const REC = `(seg) => {
     out.states.push({ tick: s.tick, state: s.state, facing: s.facing, grounded: s.grounded, root: s.root, feet: s.feet, face: s.face, blink: s.blink, joints, events: s.events });
     if (seg.every && i % seg.every === 0) {
       const v = T.view();
-      // follow box around the root (same as followBox below), cropped in-page to keep CDP traffic small
-      const cx = Math.round((s.root.x - v.camX) * v.s);
-      const cy = Math.round((s.root.y - v.camY) * v.s);
-      const box = { x: cx - 36 * v.s, y: cy - 62 * v.s, w: 72 * v.s, h: 72 * v.s };
+      // Use the same pixel rounding as the full-buffer capture path.
+      const box = (${followBox.toString()})(v, s.root);
       out.frames.push({ i, layer: T.pixels(seg.layer || 'character', box), box, view: v, root: s.root, joints, state: s.state });
     }
   }
@@ -63,6 +61,9 @@ export async function record(page, segments) {
     const r = await page.eval(`(${REC})(${JSON.stringify(seg)})`);
     r.frames = r.frames.map((f) => {
       let img = fromB64(f.layer);
+      // A crop can turn a truncated source into apparently valid transparent bytes.
+      if (!Number.isSafeInteger(img.w) || !Number.isSafeInteger(img.h) || img.w < 1 || img.h < 1 ||
+          img.data.length !== img.w * img.h * 4) throw new Error(`${seg.name}: invalid RGBA layer`);
       // builds that ignore the optional rect return the full layer: crop here instead
       if (img.w !== f.box.w || img.h !== f.box.h) img = crop(img, f.box.x, f.box.y, f.box.w, f.box.h);
       return { ...f, img, layer: undefined };
@@ -88,5 +89,8 @@ export function followBox(view, root, halfW = 36, up = 62, down = 10) {
   const s = view.s;
   const cx = Math.round((root.x - view.camX) * s);
   const cy = Math.round((root.y - view.camY) * s);
-  return { x: cx - halfW * s, y: cy - up * s, w: halfW * 2 * s, h: (up + down) * s };
+  return {
+    x: cx - Math.round(halfW * s), y: cy - Math.round(up * s),
+    w: Math.max(1, Math.round(halfW * 2 * s)), h: Math.max(1, Math.round((up + down) * s)),
+  };
 }

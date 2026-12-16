@@ -74,7 +74,7 @@ from that SKILL.md.
 ### Any other harness
 
 Put the folder in the workspace and tell the agent to start at `SKILL.md`. Scripts are plain
-**Node ≥ 22** ES modules with **zero npm dependencies**. Capture/score need a Chrome/Chromium binary
+**Node ≥ 22** ES modules with **zero npm dependencies**. For the contributor test suite, use an up-to-date Node 22 release with `node:module.registerHooks`. Capture/score need a Chrome/Chromium binary
 (auto-found, or set `CHROME_PATH`).
 
 ## Quickstart
@@ -138,7 +138,7 @@ pixel report, native/smooth evidence and measured take-off margins for #13.
 
 ## Proven (cold runs)
 
-Same skill bytes (v0.1.0) + same G1 brief, empty output dirs, independent agents. Grader is `scripts/score.mjs` (**15** required checks).
+These historical v0.1.0 runs used the same skill bytes and G1 brief, with empty output directories and independent agents. The grader then had **15** required checks.
 
 | Task | Agent | score.mjs | Notes |
 |---|---|---|---|

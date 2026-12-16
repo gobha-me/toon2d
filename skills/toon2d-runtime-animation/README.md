@@ -18,7 +18,7 @@ Verified install: Claude Code lists `toon2d-runtime-animation` in its session `s
 
 ### Cold-run proof (v0.1.0)
 
-Same skill bytes + G1 brief, empty output dirs. Grader is `scripts/score.mjs` (**15** required checks):
+Historical v0.1.0 runs used the same skill bytes and G1 brief, with empty output directories. The grader then had **15** required pixel-mode checks:
 
 | Task | Agent | score.mjs |
 |---|---|---|
@@ -32,8 +32,8 @@ Older **30/30** / **28/28** figures in historical `evals/runs/` NOTES and earlie
 ```
 node scripts/doctor.mjs                                  # node + browser + smoke launch
 node scripts/lint.mjs templates/starter
-node scripts/score.mjs templates/starter                 # pixel mode: 15/15
-node scripts/score.mjs templates/starter --query mode=smooth
+node scripts/score.mjs templates/starter                 # pixel mode: 16 required checks
+node scripts/score.mjs templates/starter --query mode=smooth  # 14 required checks
 node scripts/capture.mjs templates/starter --out /tmp/cap
 ```
 

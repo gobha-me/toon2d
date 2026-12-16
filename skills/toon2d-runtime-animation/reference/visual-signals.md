@@ -26,7 +26,11 @@ The seeded scenario runs idle 90 ticks, run right 60, stop 45, then jump 90
 (release the button at jump tick 22). It captures the transparent character
 layer every tick into the existing root-follow 72×72-world-pixel crop.
 Runtime tick counters must advance by one within each segment. Frame
-indices in the manifest are relative to the start of each segment. Smooth
+indices in the manifest are relative to the start of each segment. Crop
+coordinates and sizes round to whole buffer pixels. The checker retains
+the declared scales on each frame and flags fractional scales in pixel mode.
+It validates the RGBA layer length before any fallback crop and uses the
+joint names seen across all segments to spot missing run data. Smooth
 mode uses the runtime's buffer scale (`s=3` in the starter). Motion analysis uses
 world-space bones, not an image-based pose estimator. Keep the fixed viewport,
 Chrome version, query and runtime unchanged when comparing byte-level results.

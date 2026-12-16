@@ -123,12 +123,14 @@ function analyzeSilhouette(rec, view) {
 function motion(rec, height) {
   const st = rec.run.states;
   // Skip the first 12 ticks of acceleration. Endpoints stay relative to the root.
-  const names = [...new Set(st.flatMap((s) => s.joints.filter((j) => j.name !== 'hip').map((j) => j.name)))];
+  // A joint can be absent for the entire run. Use the whole capture as the inventory.
+  const names = new Set(SEGMENTS.flatMap((key) => rec[key].states.flatMap((s) => s.joints.map((j) => j.name))));
+  names.delete('hip');
   const acceleration = [];
   const jitter = [];
   const spans = [];
   const perJoint = [];
-  let complete = names.length > 0 && height > 0;
+  let complete = names.size > 0 && height > 0;
   for (const name of names) {
     if (!(height > 0)) continue;
     const points = st.map((s) => {
@@ -264,6 +266,7 @@ function holds(rec) {
 }
 
 function pixelGrid(rec, view) {
+  const integerScale = ({ s, k }) => Number.isInteger(s) && s >= 1 && Number.isInteger(k) && k >= 1;
   const frames = SEGMENTS.flatMap((segment) => rec[segment].frames.map((f) => {
     let partial = 0;
     let visible = 0;
@@ -272,14 +275,17 @@ function pixelGrid(rec, view) {
       if (a > 0) visible++;
       if (a > 0 && a < 255) partial++;
     }
-    return { ...cite(segment, f.i), fraction: visible ? partial / visible : 1 };
+    return { ...cite(segment, f.i), fraction: visible ? partial / visible : 1, integer: integerScale(f.view ?? view) };
   }));
   frames.sort((a, b) => b.fraction - a.fraction);
-  const integer = Number.isInteger(view.s) && view.s >= 1 && Number.isInteger(view.k) && view.k >= 1;
+  const fractional = frames.find((f) => !f.integer);
+  const integer = integerScale(view) && !fractional;
+  const evidence = frames.slice(0, 6);
+  if (fractional && !evidence.includes(fractional)) evidence[evidence.length - 1] = fractional;
   return signal('pixel_grid', integer && frames[0].fraction <= VISUAL_LIMITS.partialAlphaFraction,
     'Integer buffer/display scales and binary character-edge alpha; does not establish screen filter quality or joint snapping.',
     { max_partial_alpha_fraction: rounded(frames[0].fraction), integer_scales: integer },
-    frames.slice(0, 6).map(({ segment, tick }) => cite(segment, tick)));
+    evidence.map(({ segment, tick }) => cite(segment, tick)));
 }
 
 /** Pure advisory analysis of dense 60 Hz character-layer captures and world-space states. */

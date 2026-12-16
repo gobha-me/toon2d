@@ -26,6 +26,7 @@ function run(t, scenario) {
       if (${JSON.stringify(scenario)} === 'record') throw new Error('record failed');
       const rec = recording();
       if (${JSON.stringify(scenario)} === 'fallback') rec.jump.states[8].events = [];
+      if (${JSON.stringify(scenario)} === 'grounded') rec.jump.states.forEach((s) => { s.grounded = true; });
       return rec;
     }
   `;
@@ -71,4 +72,15 @@ test('an incomplete jump still writes reviewable evidence with explicitly marked
     assert.equal(actual, expected, file);
   }
   assert.ok(readFileSync(join(r.out, 'report.md'), 'utf8').includes('advisory'));
+});
+
+test('jump and landing events with no airborne frames produce only fallback jump poses', (t) => {
+  const r = run(t, 'grounded');
+  assert.equal(r.error, null);
+  const manifest = JSON.parse(readFileSync(join(r.out, 'frames.json')));
+  const jump = manifest.keyposes.filter((p) => p.segment === 'jump');
+  assert.equal(jump.length, 4);
+  assert.ok(jump.every((p) => p.fallback === true));
+  const report = JSON.parse(readFileSync(join(r.out, 'report.json')));
+  assert.equal(report.signals.find((s) => s.id === 'anticipation').metrics.airborne_ticks, 0);
 });

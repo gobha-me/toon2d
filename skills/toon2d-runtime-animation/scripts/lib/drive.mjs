@@ -41,14 +41,16 @@ const REC = `(seg) => {
     if (seg.releaseJumpAt != null && i === seg.releaseJumpAt) T.setInput({ ...(seg.input || {}), jump: false });
     T.tick(1);
     const s = T.state();
-    out.states.push({ tick: s.tick, state: s.state, facing: s.facing, grounded: s.grounded, root: s.root, feet: s.feet, face: s.face, blink: s.blink, joints: s.joints, events: s.events });
+    // The harness can reuse its joint array and entries on the next tick.
+    const joints = s.joints && s.joints.map((joint) => ({ ...joint }));
+    out.states.push({ tick: s.tick, state: s.state, facing: s.facing, grounded: s.grounded, root: s.root, feet: s.feet, face: s.face, blink: s.blink, joints, events: s.events });
     if (seg.every && i % seg.every === 0) {
       const v = T.view();
       // follow box around the root (same as followBox below), cropped in-page to keep CDP traffic small
       const cx = Math.round((s.root.x - v.camX) * v.s);
       const cy = Math.round((s.root.y - v.camY) * v.s);
       const box = { x: cx - 36 * v.s, y: cy - 62 * v.s, w: 72 * v.s, h: 72 * v.s };
-      out.frames.push({ i, layer: T.pixels(seg.layer || 'character', box), box, view: v, root: s.root, joints: s.joints, state: s.state });
+      out.frames.push({ i, layer: T.pixels(seg.layer || 'character', box), box, view: v, root: s.root, joints, state: s.state });
     }
   }
   return out;

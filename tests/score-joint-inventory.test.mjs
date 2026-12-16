@@ -10,6 +10,8 @@ const starter = fileURLToPath(new URL('templates/starter/', skill));
 
 function installHarness(variant, registerHooks, createContext, runInContext) {
   const required = ['hip', 'spine', 'head', 'armUF', 'armLF', 'armUB', 'armLB', 'legUF', 'legLF', 'legUB', 'legLB'];
+  const jointPool = required.map((name) => ({ name, x: 48, y: 54, ex: 48, ey: 54 }));
+  const reusedJoints = [];
   const expressions = ['neutral', 'grin', 'sad', 'angry'];
   const phases = [[360, 'idle'], [510, 'run'], [516, 'turn'], [555, 'idle'], [584, 'jump'], [590, 'land'], [Infinity, 'idle']];
   let tick = 0;
@@ -33,12 +35,26 @@ function installHarness(variant, registerHooks, createContext, runInContext) {
       if (variant === 'later-missing' && tick === 362) names = required.filter((name) => name !== 'armLF');
       if (variant === 'repeated' && tick === 513) names = [...required, 'legLB'];
       if (variant === 'extra') names = [...required, 'tail'];
+      let joints;
+      if (variant === 'reused') {
+        reusedJoints.length = 0;
+        // The last run tick is unsampled. Its coordinates are outside the raster crop.
+        const x = tick === 510 ? 88 : 48;
+        for (const joint of jointPool) {
+          joint.x = joint.ex = x;
+          // Omit legLB for one tick between run raster samples, then restore it.
+          if (tick !== 362 || joint.name !== 'legLB') reusedJoints.push(joint);
+        }
+        joints = reusedJoints;
+      } else {
+        joints = names.map((name) => ({ name, x: 48, y: 54, ex: 48, ey: 54 }));
+      }
       const [, state] = phases.find(([end]) => tick <= end);
       const eyeOpenL = tick === 30 ? 0 : expression === 'neutral' ? 1 : 0.2;
       return {
         tick, state, facing: tick <= 516 ? 1 : -1,
         root: { x: 48, y: 62 }, feet: [{ side: 'F', x: 48, y: 62, planted: true }],
-        joints: names.map((name) => ({ name, x: 48, y: 54, ex: 48, ey: 54 })),
+        joints,
         face: { eyeOpenL, browL: eyeOpenL, mouthOpen: eyeOpenL }, blink: 0,
       };
     },
@@ -117,4 +133,17 @@ test('score CLI accepts the complete required inventory plus an optional joint',
   assert.equal(report.pass, true);
   assert.ok(report.metrics.idle.distinct >= 0.3);
   assert.equal(report.metrics.gaps.jointCover, 1);
+});
+
+test('score CLI uses per-tick joints when the harness reuses its array and entries', async () => {
+  const { status, report } = await runScorer('reused');
+  assert.equal(status, 1);
+  assert.equal(report.pass, false);
+  const failures = report.checks.filter((check) => check.required && !check.pass);
+  assert.deepEqual(failures, [{
+    id: 'contract.joint_inventory', pass: false, required: true, detail: 'run tick 362: missing legLB',
+  }]);
+  assert.equal(report.metrics.gaps.jointCover, 1);
+  assert.equal(report.passed, 13);
+  assert.equal(report.total, 14);
 });

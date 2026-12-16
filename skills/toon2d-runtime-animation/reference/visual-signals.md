@@ -24,7 +24,9 @@ capture adapter.
 
 The seeded scenario runs idle 90 ticks, run right 60, stop 45, then jump 90
 (release the button at jump tick 22). It captures the transparent character
-layer every tick into the existing root-follow 72×72-world-pixel crop. Smooth
+layer every tick into the existing root-follow 72×72-world-pixel crop.
+Runtime tick counters must advance by one within each segment. Frame
+indices in the manifest are relative to the start of each segment. Smooth
 mode uses the runtime's buffer scale (`s=3` in the starter). Motion analysis uses
 world-space bones, not an image-based pose estimator. Keep the fixed viewport,
 Chrome version, query and runtime unchanged when comparing byte-level results.
@@ -77,12 +79,12 @@ pass; malformed images, nonfinite geometry or sparse captures are errors.
 
 | Signal | Pass condition | Evidence / interpretation |
 | --- | --- | --- |
-| silhouette | Every frame has visible, unclipped pixels; largest 8-connected component ≥97% of opaque area; opaque bounding-box fill ≤85%; ≥8% of lower-half rows have two separated opaque spans | Alpha ≥128. Catches empty, detached, solid-block and merged-leg fixtures. A skirt, crossed legs or an intentionally closed stance can warn; this is a separation proxy, not recognition of a pose. |
+| silhouette | Every frame has visible, unclipped pixels; largest 8-connected component ≥97% of opaque area; opaque bounding-box fill ≤85%; ≥8% of lower-half rows have two separated opaque spans | Alpha ≥128. Both crop edges and source viewport edges count as clipping, even with transparent padding. Catches empty, detached, solid-block and merged-leg fixtures. A skirt, crossed legs or an intentionally closed stance can warn; this is a separation proxy, not recognition of a pose. |
 | spacing | Standing hip height available; at least one endpoint spans ≥2% of that height; worst joint's p95 acceleration ≤0.10 hip-heights/tick² and absolute maximum ≤0.35 | Root-relative bone endpoints, run ticks 12 onward. Second finite differences of 60 Hz samples. Normalization removes world scale and travel; the maximum catches isolated teleports and per-joint analysis avoids dilution by static bones. Does not prescribe an arc shape. |
 | anticipation | Grounded crouch event 3–18 ticks before launch, minimum hip height at least 15% below median idle height, followed by airborne flight through a grounded land event | The deepest crouch and event boundaries are shown; airborne ticks are counted and event labels alone cannot establish a jump. Event timing and joint positions must describe the rendered animation honestly. Does not replace the separate take-off pitch check. |
-| overshoot | Stop torso initially ≥2° from its final target, crosses it by ≥2°, final five pitches remain within 2° of their mean | Final five-tick mean is the target; signed pitch comes from the spine bone and facing direction. A deliberate hard stop can warn. This signal asks for secondary follow-through, not root travel past a destination. |
+| overshoot | Stop torso initially ≥2° from its final target, crosses it by ≥2°, final five pitches remain within 2° of their mean | The strip includes the largest final deviation. The final five-tick mean is the target and signed pitch comes from the spine bone and facing direction. A deliberate hard stop can warn. This signal asks for secondary follow-through, not root travel past a destination. |
 | holds | No identical run raster held longer than 6 ticks (100 ms); more than one raster run observed | Full root-follow RGBA equality at 60 Hz. Ones, twos and threes are all acceptable. Feet, breathing and expressions can break a full-body hold; this is a freeze warning, not a measurement of upper-body exposure timing. |
-| jitter | Motion geometry and standing scale available; worst joint's immediate reversal fraction ≤15% | Both adjacent steps must exceed 1.5% hip height and reverse by more than 120°. Detects persistent alternating teleports. Slow deliberate reversals and static bones do not dilute a twitching limb; an impact may legitimately warn. |
+| jitter | Motion geometry and standing scale available; worst joint's immediate reversal fraction ≤15% | Count only pairs where both adjacent steps exceed 1.5% hip height. A reversal exceeds 120°. The denominator is `worst_joint_samples`, while `samples` counts eligible pairs across all joints. With no qualifying pairs the assessment warns. Detects persistent alternating teleports. Slow deliberate reversals and static bones do not dilute a twitching limb; an impact may legitimately warn. |
 | pixel_grid | Integer positive world→buffer and display scales; no frame has more than 0.1% partial-alpha pixels among visible character pixels | Catches antialiased silhouette edges and declared fractional scales. Does not establish RGB palette quantization, actual screen filtering or snapping of subpixel joint telemetry. `score.mjs` checks actual nearest screen upscale separately. |
 
 The generated fixture in `tests/fixtures/visual-review.mjs` supplies auditable

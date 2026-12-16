@@ -2,6 +2,19 @@
 
 Agent: Codex (gpt-6.1-sol)
 
+## Recheck on December 16, 2026
+
+The archive below preserves the original measurements. The current analyzer
+counts only pairs of significant steps for jitter. On the starter with seed 1,
+Node 22.24.0 and Chrome for Testing 160.0.8195.19, the pixel report now flags
+four signals. Silhouette, spacing and overshoot still warn. Jitter also warns
+on the upper arm (`armUB`) at 0.50. Smooth mode still flags silhouette and
+overshoot, with a worst jitter fraction of 0.05128 on `legUB`. The reversal
+limit remains 0.15. Recreate both reports in fresh directories to inspect the
+current frame selections. The historical images and metrics remain unchanged.
+
+## November 9 archive
+
 Captured from the unchanged public starter on 2026-11-09, seed 1, using the
 CPU-only headless harness. [Provenance](provenance.json) pins the source commit;
 [versions](versions.json) records Node and Chrome for Testing. This is **one

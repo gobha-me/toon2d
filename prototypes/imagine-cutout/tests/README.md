@@ -3,15 +3,16 @@
 From the repository root, use an existing Python with NumPy and Pillow:
 
 ```sh
-python3 prototypes/imagine-cutout/tests/run_python_tests.py --temp-root "$CODEX_BURN_WORK/tmp"
+python3 prototypes/imagine-cutout/tests/run_python_tests.py
 ```
 
-Create the supplied temporary parent first. Omit `--temp-root` to use the
-platform temporary directory. The command discovers every `test_*.py`, with
+Use `--temp-root DIR` to select an existing scratch parent. The command
+discovers every `test_*.py`, with
 no exclusions, fails if no tests were discovered, and propagates test failures.
 It supplies a private
 `TMPDIR` before driver imports, private XDG directories, a two-worker cap and
-no inherited `DISPLAY`; its scratch directory is removed on exit. It can be
+no inherited `DISPLAY`. SIGTERM and Ctrl+C stop discovery before the runner
+removes its scratch directory. It can be
 called from any working directory using the script's absolute path.
 
 The lifecycle controls start their own Xvfb server and require Bash, Xvfb and
@@ -21,18 +22,31 @@ PR #47. This runner neither replaces them nor hides a failure when a prerequisit
 is missing. A display server supplied by the caller is unnecessary. The PNG
 oracle controls create their own tiny captures; they require no Godot or artwork.
 
-This is the test-side slice of issue #40. CI wiring belongs to the owner. The
+This is the local test portion of issue #40. The current CI job lists four
+Python modules explicitly and does not run full discovery. Updating that job
+requires separate workflow review. The
 ordinary Python controls are separate from live renderer acceptance and mutation
 evidence. No result from one is evidence that another passed.
 
-For the established rendered gates, set `TMPDIR` to an existing private scratch
-parent and `TEST_PYTHON` to the same existing interpreter, then use the existing
-wrappers from the repository root:
+Run the rendered gates only in a disposable checkout. The all-mutants wrapper
+writes tracked char2 reports inside its checkout even with a private `TMPDIR`.
+Use a clean committed revision, a private scratch parent and the shared
+mutation lock. These examples assume a configured agent desktop with
+`heavy-run`, `agent-mutate`, Xvfb and Godot. Keep the scratch path for review.
 
 ```sh
-TMPDIR="$CODEX_BURN_WORK/tmp" TEST_PYTHON=python3 prototypes/imagine-cutout/tests/run_tests.sh
-TMPDIR="$CODEX_BURN_WORK/tmp" TEST_PYTHON=python3 prototypes/imagine-cutout/tests/run_body_tests.sh --character char2
-TMPDIR="$CODEX_BURN_WORK/tmp" TEST_PYTHON=python3 prototypes/imagine-cutout/tests/run_mutants.sh --character char2
+(
+  set -eu
+  export TMPDIR="$(mktemp -d)" TEST_PYTHON=python3
+  printf 'Review reports in %s\n' "$TMPDIR"
+  git clone --quiet --no-local --no-checkout . "$TMPDIR/render"
+  git -C "$TMPDIR/render" checkout --quiet --detach "$(git rev-parse HEAD)"
+  cd "$TMPDIR/render"
+  tests=prototypes/imagine-cutout/tests
+  "$tests/run_tests.sh" --output "$TMPDIR/legacy.json"
+  "$tests/run_body_tests.sh" --character char2 --output "$TMPDIR/body.json"
+  HEAVY_WAIT=1 agent-mutate "$tests/run_mutants.sh" --character char2
+)
 ```
 
 These wrappers own an offscreen Xvfb display and disposable project copies;
@@ -60,7 +74,7 @@ The new PNG-file controls also have a small, reproducible sensitivity check:
 HEAVY_WAIT=1 agent-mutate python3 prototypes/imagine-cutout/tests/check_image_oracle_mutants.py --temp-root "$CODEX_BURN_WORK/tmp" --output "$CODEX_BURN_WORK/tmp/oracle-sensitivity.json"
 ```
 
-It requires the eight controls to pass before making disposable copies of the
+It requires the ten controls to pass before making disposable copies of the
 Python image oracle. Each copy changes one frozen rule: allow one gap, reject
 alpha 128, narrow the colour tolerance from three to two, or allow an empty
 non-root stencil. All four must produce assertion failures; import errors do

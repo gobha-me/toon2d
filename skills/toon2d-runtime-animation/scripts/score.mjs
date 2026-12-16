@@ -9,6 +9,7 @@ import { STANDARD, open, record } from './lib/drive.mjs';
 import { components, crop, diffFraction, fromB64, hash } from './lib/img.mjs';
 import { decodePNG } from './lib/png.mjs';
 import { parseArgs } from './capture.mjs';
+import { CONTRACT_BONES } from './validate-rig.mjs';
 
 export const THRESH = {
   slipMean: 0.35, // world px per tick, planted feet
@@ -70,6 +71,26 @@ export async function score(projectDir, { query = '', require = [] } = {}) {
     // ---------- the standard scenario
     await page.eval('window.__toon.reset({ seed: 1 })');
     const rec = await record(page, STANDARD);
+
+    // Raster frames share their tick's state joints. Check the ticks between frames too.
+    const jointIssues = [];
+    for (const { name } of STANDARD) {
+      for (const { tick, joints } of rec[name].states) {
+        const counts = new Map();
+        for (const joint of joints ?? []) counts.set(joint.name, (counts.get(joint.name) ?? 0) + 1);
+        const missing = CONTRACT_BONES.filter((bone) => !counts.has(bone));
+        const duplicates = CONTRACT_BONES.filter((bone) => counts.get(bone) > 1);
+        const issues = [];
+        if (missing.length) issues.push(`missing ${missing.join(', ')}`);
+        if (duplicates.length) issues.push(`duplicate ${duplicates.join(', ')}`);
+        if (issues.length) {
+          jointIssues.push(`${name} tick ${tick}: ${issues.join(' and ')}`);
+          break; // Report the first invalid tick per segment.
+        }
+      }
+    }
+    add('contract.joint_inventory', jointIssues.length === 0, jointIssues.join(' | ') || 'all required joints present exactly once');
+
     const all = STANDARD.flatMap((s) => rec[s.name].states);
     const visited = new Set(all.map((s) => s.state));
     metrics.states = [...visited];

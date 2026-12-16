@@ -55,6 +55,27 @@ class CaptureOracleControls(unittest.TestCase):
                 self.assertEqual(result["gap_pixels"], expected)
                 self.assertEqual(result["passed"], expected == 0)
 
+    def test_each_colour_channel_must_be_in_tolerance(self):
+        for channel in range(3):
+            with self.subTest(channel=channel):
+                pixel = [255, 0, 255, 255]
+                pixel[channel] = 4 if channel == 1 else 251
+                self.actual.putpixel((36, 36), tuple(pixel))
+                result = self.capture()
+                self.assertEqual(result["gap_pixels"], 0)
+                self.assertTrue(result["passed"])
+
+    def test_stencil_requires_both_references_at_each_pixel(self):
+        covered = self.capture()["stencil_pixels"]
+        self.parent.putpixel((36, 36), (0, 0, 0, 127))
+        self.child.putpixel((37, 36), (0, 0, 0, 127))
+        for x in (36, 37):
+            self.actual.putpixel((x, 36), (255, 0, 255, 255))
+        result = self.capture()
+        self.assertEqual(result["stencil_pixels"], covered - 2)
+        self.assertEqual(result["gap_pixels"], 0)
+        self.assertTrue(result["passed"])
+
     def test_reference_alpha_threshold_is_inclusive_at_128(self):
         for alpha in (127, 128):
             with self.subTest(alpha=alpha):

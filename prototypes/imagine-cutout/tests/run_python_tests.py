@@ -7,6 +7,7 @@ guarded rendered acceptance and planted-mutant gates documented in README.md.
 import argparse
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,39 @@ raise SystemExit(0 if result.wasSuccessful() else 1)
 """
 
 
+def discover(tests, env):
+    # Keep the discovery process and its helpers together. A signal sent to
+    # the wrapper alone must stop discovery before TemporaryDirectory exits.
+    cancelled = None
+
+    def request_stop(signum, _frame):
+        nonlocal cancelled
+        cancelled = signum
+
+    previous = {sig: signal.signal(sig, request_stop)
+                for sig in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        with subprocess.Popen([sys.executable, "-c", DISCOVER, str(tests)],
+                              cwd=tests.parents[2], env=env, start_new_session=True) as child:
+            while cancelled is None:
+                try:
+                    return child.wait(timeout=0.1)
+                except subprocess.TimeoutExpired:
+                    continue
+            try:
+                os.killpg(child.pid, signal.SIGTERM)
+                child.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+            except ProcessLookupError:
+                child.wait()
+            return 128 + cancelled
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--temp-root", type=Path,
@@ -31,7 +65,7 @@ def main():
     args = parser.parse_args()
     tests = Path(__file__).resolve().parent
     with tempfile.TemporaryDirectory(prefix="imagine-python-", dir=args.temp_root) as temporary:
-        scratch = Path(temporary)
+        scratch = Path(temporary).resolve()
         env = dict(os.environ)
         env.pop("DISPLAY", None)
         env["TMPDIR"] = str(scratch)
@@ -44,9 +78,7 @@ def main():
             env[variable] = str(directory)
         env.update(PYTHONDONTWRITEBYTECODE="1", OMP_NUM_THREADS="2",
                    OPENBLAS_NUM_THREADS="2", LP_NUM_THREADS="2", MAKEFLAGS="-j2")
-        result = subprocess.run([sys.executable, "-c", DISCOVER, str(tests)],
-                                cwd=tests.parents[2], env=env, check=False)
-        return result.returncode
+        return discover(tests, env)
 
 
 if __name__ == "__main__":

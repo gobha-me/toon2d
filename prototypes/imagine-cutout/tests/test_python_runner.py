@@ -3,9 +3,11 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
@@ -65,6 +67,42 @@ class PythonRunnerControls(unittest.TestCase):
         self.assertIn("intentional runner red control", result.stderr)
         self.assertIn("FAILED (failures=1)", result.stderr)
         self.assertFalse(list(self.root.glob("imagine-python-*")))
+
+    def test_sigterm_reaps_discovery_before_removing_scratch(self):
+        ready = self.root / "ready.json"
+        (self.tests / "test_wait.py").write_text(
+            "import json, os, pathlib, time, unittest\n"
+            "class WaitControl(unittest.TestCase):\n"
+            "    def test_wait(self):\n"
+            f"        ready = pathlib.Path({str(ready)!r})\n"
+            "        tmp = ready.with_suffix('.tmp')\n"
+            "        tmp.write_text(json.dumps([os.getpid(), os.environ['TMPDIR']]))\n"
+            "        tmp.replace(ready)\n"
+            "        time.sleep(30)\n")
+        with subprocess.Popen([sys.executable, str(self.runner), "--temp-root", str(self.root)],
+                              cwd=self.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
+            pid = None
+            try:
+                deadline = time.monotonic() + 8
+                while not ready.exists() and proc.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(ready.exists(), "discovery never started")
+                pid, scratch = json.loads(ready.read_text())
+                self.assertTrue(Path(scratch).is_dir())
+                proc.terminate()  # The runner alone receives SIGTERM.
+                self.assertIn(proc.wait(timeout=8), (-signal.SIGTERM, 128 + signal.SIGTERM))
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(pid, 0)
+                pid = None
+                self.assertFalse(Path(scratch).exists())
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                if pid is not None:
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
 
     def test_empty_discovery_is_not_a_passing_gate(self):
         result = self.invoke()

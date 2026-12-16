@@ -10,6 +10,10 @@ checks use the final user verdict and speech table in
   Separate cases cover manual glances and active automatic distraction.
   The gaze must respond directionally, the idle head must keep moving, and
   public `turn`, `tilt` and `headS` outputs must match between the models.
+  After the first automatic saccade has had 100 ms to settle, the eyes
+  must stay away from idle and within 0.05 gaze units of one fixed point
+  for 350 ms. This limits drift to less than half a native pixel in either
+  direction. Checking distance from idle alone misses a moving target.
 - Yelling adds the angry upper-face key; projecting adds surprised brows.
   Literal key slots follow the documented atlas order, independently of the
   implementation's expression lookup. A simultaneous neutral silent control
@@ -18,8 +22,8 @@ checks use the final user verdict and speech table in
 Run all lifelike CPU checks from the repository root:
 
 ```sh
-HEAVY_WAIT=1 heavy-run node --test --test-concurrency=2 tests/lifelike-face.test.mjs tests/lifelike-face-contracts.test.mjs tests/lifelike-rig.test.mjs tests/lifelike-rig-topology.test.mjs
-HEAVY_WAIT=1 heavy-run npm run lint
+node --test --test-concurrency=2 tests/lifelike-face.test.mjs tests/lifelike-face-contracts.test.mjs tests/lifelike-rig.test.mjs tests/lifelike-rig-topology.test.mjs
+npm run lint
 git diff --check
 ```
 
@@ -31,7 +35,8 @@ snapshot a captured pose, set an artistic tolerance or claim
 rendered eye-mask coverage. All time advances are fixed simulation ticks.
 
 The optional face-only Stryker configuration includes the original face suite
-and the new contracts file:
+and the new contracts file. The following historical command requires the
+agent desktop's mutation wrapper and external Stryker installation.
 
 ```sh
 HEAVY_WAIT=1 agent-mutate node "$CODEX_BURN_WORK/toon37-face-tools/node_modules/@stryker-mutator/core/bin/stryker.js" run tests/stryker.lifelike-face.config.mjs
@@ -39,8 +44,9 @@ HEAVY_WAIT=1 agent-mutate node "$CODEX_BURN_WORK/toon37-face-tools/node_modules/
 
 It retains the same FaceSim class range, two-worker limit, mutation operators,
 timeouts and lack of a percentage gate. Shader/rendering/widget behavior and
-exact speech amplitude/timing calibration remain outside this CPU slice. The
-owner still needs to select and wire prototype checks into CI for issue #37.
+exact speech amplitude/timing calibration remain outside this CPU slice.
+The existing CI job runs `npm test`, which discovers these suites under
+`tests/`. Issue #37 tracks broader coverage of the prototype tree.
 
 Local validation recorded 74 passing lifelike CPU cases and a clean repository
 ESLint run. The 29-case FaceSim baseline and expanded 33-case suite were each

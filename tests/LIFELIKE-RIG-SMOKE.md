@@ -9,8 +9,8 @@ production source is changed.
 From the repository root, no npm install is needed for the tests:
 
 ```sh
-heavy-run node --test --test-concurrency=2 tests/lifelike-rig.test.mjs
-heavy-run node --test --test-concurrency=2 --experimental-test-coverage \
+node --test --test-concurrency=2 tests/lifelike-rig.test.mjs
+node --test --test-concurrency=2 --experimental-test-coverage \
   --test-coverage-include=prototypes/lifelike/prototype/rig.js \
   --test-coverage-include=prototypes/lifelike/prototype/face.js \
   tests/lifelike-face.test.mjs tests/lifelike-rig.test.mjs

@@ -24,10 +24,11 @@ source-mutant control.
 From the repository root:
 
 ```sh
-HEAVY_WAIT=1 heavy-run node --test --test-concurrency=2 tests/lifelike-rig-topology.test.mjs
-HEAVY_WAIT=1 heavy-run node --test --test-concurrency=2 tests/lifelike-rig.test.mjs tests/lifelike-rig-topology.test.mjs
-HEAVY_WAIT=1 heavy-run npm run lint
+node --test --test-concurrency=2 tests/lifelike-rig-topology.test.mjs
+node --test --test-concurrency=2 tests/lifelike-rig.test.mjs tests/lifelike-rig-topology.test.mjs
+npm run lint
 git diff --check
+# Optional mutation run on a configured agent desktop
 HEAVY_WAIT=1 agent-mutate node "$CODEX_BURN_WORK/toon37-face-tools/node_modules/@stryker-mutator/core/bin/stryker.js" run tests/stryker.lifelike-rig.config.mjs
 ```
 

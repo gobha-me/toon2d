@@ -64,9 +64,12 @@ test('the first automatic eyes-only fixation leaves the head on its idle traject
   distracted.distract = 0.7;
   const initialHead = head(idle.state());
   const onsetDeadline = 180;
+  const settleTicks = Math.ceil(0.1 / dt); // Allow the initial saccade.
   const holdTicks = Math.ceil(0.35 / dt);
   const minimumGazeDistance = 0.1; // About one pixel of horizontal eye travel.
+  const maxDrift = 0.05; // Under half a pixel on either axis at native scale.
   let holdEndTick;
+  let fixation;
 
   // Allow three simulated seconds for gaze to move, then sample through the
   // documented minimum hold so a fading one-tick gaze impulse cannot pass.
@@ -84,15 +87,24 @@ test('the first automatic eyes-only fixation leaves the head on its idle traject
     if (holdEndTick === undefined && gazeDistance >= minimumGazeDistance) {
       assert.ok(idleHead.turn !== initialHead.turn || idleHead.tilt !== initialHead.tilt,
         'idle head sway is active');
-      holdEndTick = tick + holdTicks;
+      holdEndTick = tick + settleTicks + holdTicks;
     }
     if (holdEndTick !== undefined) {
       assert.ok(gazeDistance >= minimumGazeDistance,
         `automatic gaze must remain away from idle at tick ${tick}, distance ${gazeDistance}`);
+      if (tick === holdEndTick - holdTicks) {
+        fixation = { x: active.gaze, y: active.gazeY };
+      }
+      if (fixation) {
+        const drift = Math.hypot(active.gaze - fixation.x, active.gazeY - fixation.y);
+        assert.ok(drift <= maxDrift,
+          `automatic gaze must hold one fixation at tick ${tick}, drift ${drift}`);
+      }
     }
   }
 
   assert.notEqual(holdEndTick, undefined, 'automatic distraction must actually move the eyes');
+  assert.ok(fixation, 'the first fixation reached its hold window');
 });
 
 // Public expression-atlas order: happy, angry, surprised, sad, distressed,

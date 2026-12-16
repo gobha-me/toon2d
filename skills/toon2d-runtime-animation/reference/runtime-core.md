@@ -16,11 +16,12 @@ frame. Harness mode steps only when told. RNG = `mathx.rng(seed)` (mulberry32); 
 
 ## Legs: analytic 2-bone IK (`ik.js`) + foot locks (`footlock.js`)
 - `solveTwoBone(rx, ry, tx, ty, l1, l2, bend)` → angles + `reach` flag. If `reach` is false the foot can't touch its
-  target and will skate: lower the hip (`BODY.hipY`) or lengthen legs. `configureBody(rig)` derives BODY from leg length.
+  target and will skate: lower the hip (`rig.body.hipY`) or lengthen legs. `configureBody(rig)` returns the immutable profile
+  stored on that character; it does not change module defaults or other characters.
 - Each foot has a world-space lock. While the pose says planted, the foot stays at its locked world point; it only
   re-steps (short arc, `stepTime` 0.1 s, `lift` 3) when drift exceeds `maxDrift` (5 px). **Never lock in the air**:
   a foot is snapped to ground before locking (this fixed "planted while floating" during crossfades).
-- Run: phase advances by distance (`|vx| dt / cycleLength()`, cycle = 2 × stride) so the stance foot's backward
+- Run: phase advances by distance (`|vx| dt / cycleLength(ch.proportions)`, cycle = 2 × stride) so the stance foot's backward
   motion equals root speed: zero slip by construction. Animation speed follows velocity, not time.
 
 ## Secondary motion (`springs.js`, `antipuppet.js`)

@@ -5,6 +5,9 @@ Every change made because a cold agent stumbled is logged here with the evidence
 
 ## Unreleased (0.2.0)
 
+- Runtime joint inventory (#59): require each documented joint exactly once at every standard-scenario tick.
+  Optional joints remain allowed. The grader now has 16 required checks in pixel mode and 14 in smooth mode.
+
 - Jump cut regression tests (#2): tap at impulse applies exactly one cut, hold keeps full `jumpV`, mid-air release
   cuts once; both engine copies (starter template and `docs/play`) are covered (`tests/jump-cut.test.mjs`, repo root).
 - Take-off lean (#3): SKILL.md non-negotiable, review-rubric Motion note and a "Dive take-off" pitfall give torso-pitch

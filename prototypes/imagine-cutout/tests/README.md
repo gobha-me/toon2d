@@ -15,18 +15,15 @@ no inherited `DISPLAY`. SIGTERM and Ctrl+C stop discovery before the runner
 removes its scratch directory. It can be
 called from any working directory using the script's absolute path.
 
-The lifecycle controls start their own Xvfb server and require Bash, Xvfb and
-at least 5 GiB free, under the existing 23:55–03:00 America/New_York quiet-hours
-policy. Those controls remain subject to the separate hermetic-policy work in
-PR #47. This runner neither replaces them nor hides a failure when a prerequisite
-is missing. A display server supplied by the caller is unnecessary. The PNG
-oracle controls create their own tiny captures; they require no Godot or artwork.
+The lifecycle controls require Bash, Xvfb and at least 5 GiB free. They
+start their own X server. Since #47 their lightweight fixtures supply a fixed
+daytime clock. Real rendering still observes the 23:55–03:00 America/New_York
+quiet hours. The PNG controls create tiny captures without Godot or artwork.
 
 This is the local test portion of issue #40. The current CI job lists four
 Python modules explicitly and does not run full discovery. Updating that job
-requires separate workflow review. The
-ordinary Python controls are separate from live renderer acceptance and mutation
-evidence. No result from one is evidence that another passed.
+requires separate workflow review. Run the renderer and mutation gates
+separately to verify those paths.
 
 Run the rendered gates only in a disposable checkout. The all-mutants wrapper
 writes tracked char2 reports inside its checkout even with a private `TMPDIR`.
@@ -37,7 +34,8 @@ mutation lock. These examples assume a configured agent desktop with
 ```sh
 (
   set -eu
-  export TMPDIR="$(mktemp -d)" TEST_PYTHON=python3
+  TMPDIR=$(mktemp -d)
+  export TMPDIR TEST_PYTHON=python3
   printf 'Review reports in %s\n' "$TMPDIR"
   git clone --quiet --no-local --no-checkout . "$TMPDIR/render"
   git -C "$TMPDIR/render" checkout --quiet --detach "$(git rev-parse HEAD)"
@@ -45,13 +43,18 @@ mutation lock. These examples assume a configured agent desktop with
   tests=prototypes/imagine-cutout/tests
   "$tests/run_tests.sh" --output "$TMPDIR/legacy.json"
   "$tests/run_body_tests.sh" --character char2 --output "$TMPDIR/body.json"
-  HEAVY_WAIT=1 agent-mutate "$tests/run_mutants.sh" --character char2
+  flock -n -E 75 "/coord/mutation-${HOSTNAME}.lock" "$tests/run_mutants.sh" --character char2
 )
 ```
 
-These wrappers own an offscreen Xvfb display and disposable project copies;
-each Godot import/render goes through the existing heavy-run guard, sequentially
-with two workers. Godot's display-less mode alone cannot supply the framebuffer
+The final command takes the same per-desktop mutation lock as `agent-mutate`.
+Exit 75 indicates a busy lock. The renderer invokes `heavy-run` for each
+Godot import and render. Wrapping it in a second `heavy-run` or `agent-mutate`
+would make the inner guard wait for its own desktop lock.
+
+These wrappers own an offscreen Xvfb display and disposable project copies.
+Each rendering phase runs sequentially with two workers.
+Godot's display-less mode alone cannot supply the framebuffer
 readbacks required by these raster checks. Preserve every failure and refusal;
 do not substitute cached images, relax tolerances or retry to obtain green.
 Public trenchcoat mutation reports missing raw Segments exports as an explicit

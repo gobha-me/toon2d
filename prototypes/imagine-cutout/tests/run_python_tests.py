@@ -14,8 +14,11 @@ import tempfile
 
 
 DISCOVER = """
+import signal
 import sys
 import unittest
+# Unwind fixture cleanup, including Xvfb sessions outside this process group.
+signal.signal(signal.SIGTERM, signal.default_int_handler)
 suite = unittest.defaultTestLoader.discover(sys.argv[1], pattern="test_*.py")
 if suite.countTestCases() == 0:
     print("No Python controls discovered", file=sys.stderr)
@@ -41,7 +44,8 @@ def discover(tests, env):
                               cwd=tests.parents[2], env=env, start_new_session=True) as child:
             while cancelled is None:
                 try:
-                    return child.wait(timeout=0.1)
+                    status = child.wait(timeout=0.1)
+                    return status if cancelled is None else 128 + cancelled
                 except subprocess.TimeoutExpired:
                     continue
             try:

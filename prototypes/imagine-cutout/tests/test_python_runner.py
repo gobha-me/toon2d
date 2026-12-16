@@ -104,6 +104,49 @@ class PythonRunnerControls(unittest.TestCase):
                     except ProcessLookupError:
                         pass
 
+    def test_sigterm_unwinds_a_fixture_with_a_separate_session(self):
+        ready = self.root / "session-ready"
+        cleaned = self.root / "session-cleaned"
+        # Mirror the Xvfb lifecycle fixture. The helper also exits on pipe EOF
+        # so a broken runner cannot leave a live helper after this test.
+        (self.tests / "test_session.py").write_text(
+            "import pathlib, subprocess, sys, time, unittest\n"
+            "class SessionControl(unittest.TestCase):\n"
+            "    def test_session(self):\n"
+            "        helper = subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()'],\n"
+            "                                  stdin=subprocess.PIPE, start_new_session=True)\n"
+            "        try:\n"
+            f"            pathlib.Path({str(ready)!r}).touch()\n"
+            "            time.sleep(30)\n"
+            "        finally:\n"
+            "            helper.stdin.close()\n"
+            "            helper.wait(timeout=2)\n"
+            f"            pathlib.Path({str(cleaned)!r}).touch()\n")
+        with subprocess.Popen([sys.executable, str(self.runner), "--temp-root", str(self.root)],
+                              cwd=self.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
+            try:
+                deadline = time.monotonic() + 8
+                while not ready.exists() and proc.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(ready.exists(), "session fixture never started")
+                proc.terminate()
+                self.assertEqual(proc.wait(timeout=8), 128 + signal.SIGTERM)
+                self.assertTrue(cleaned.exists(), "fixture cleanup did not run")
+                self.assertFalse(list(self.root.glob("imagine-python-*")))
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+
+    def test_cancellation_during_the_last_control_cannot_report_success(self):
+        (self.tests / "test_last.py").write_text(
+            "import os, signal, unittest\n"
+            "class LastControl(unittest.TestCase):\n"
+            "    def test_last(self):\n"
+            "        os.kill(os.getppid(), signal.SIGTERM)\n")
+        result = self.invoke()
+        self.assertEqual(result.returncode, 128 + signal.SIGTERM)
+        self.assertFalse(list(self.root.glob("imagine-python-*")))
+
     def test_empty_discovery_is_not_a_passing_gate(self):
         result = self.invoke()
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)

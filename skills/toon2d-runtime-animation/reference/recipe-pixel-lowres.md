@@ -3,6 +3,9 @@
 The single biggest quality win measured: render the rigged character into a **small buffer at native pixel
 resolution** and upscale with nearest-neighbour, instead of rotating pixel sprites at screen resolution.
 
+For hand-drawn pixel poses, use [the drawn frame recipe](recipe-frame-by-frame-or-3d.md).
+For a rotating rig, start with the [art guide](our-style.md) and retain that drawing through the steps below.
+
 ## Pipeline (starter `mode=pixel`)
 1. Buffer 320×180 (or your native res). World px = buffer px. `imageSmoothingEnabled = false` everywhere.
 2. Draw the character into its own layer, rotating parts freely (canvas rotation with smoothing off).

@@ -395,6 +395,12 @@ def body_mutants(baseline: dict | None = None, character: str = "trenchcoat") ->
     results.mkdir(parents=True, exist_ok=True)
     (results / "mutants.json").write_text(evidence_text(report) + "\n")
     if character == "char2":
-        # Missing rigs and unplantable knees/overlap cannot certify this kit.
-        return len(report) == 4 and all(item["status"] == "KILLED" for item in report)
+        # Keep every trial diagnostic even when the baseline cannot certify the kit.
+        full = baseline.get("full_acceptance_run") is True
+        passed = baseline.get("passed") is True
+        if not full:
+            print("FAIL char2 body baseline is partial or missing the full acceptance flag", flush=True)
+        if not passed:
+            print("FAIL char2 body baseline failed or has no passing verdict", flush=True)
+        return full and passed and len(report) == 4 and all(item["status"] == "KILLED" for item in report)
     return all(item["status"] in ("KILLED", "CANNOT_PLANT") for item in report)

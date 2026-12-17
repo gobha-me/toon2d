@@ -190,6 +190,12 @@ export function stepCharacter(ch, input, dt, level, extEvents = []) {
   const pre = fk(ch.rig, pose);
   const angles = { ...pose.angles };
   for (const side of ['F', 'B']) {
+    // Hurt borrows a landing pose. In flight, follow the blended targets without
+    // starting a ground lock or carrying an unfinished correction step off a ledge.
+    if (!body.grounded) {
+      pose.feet[side].planted = false;
+      if (ch.feetState[side].step) ch.feetState[side] = createFootLock();
+    }
     // B1: during crouch keep planted feet within a wider drift so a deepening hip does not unplant.
     const r = stepFoot(ch.feetState[side], pose.feet[side], root, ch.facing, dt, {
       groundY: ch.proportions.ankleY,

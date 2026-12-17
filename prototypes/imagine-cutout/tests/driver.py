@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from datetime import datetime
 import hashlib
 import json
@@ -218,6 +219,25 @@ def image_oracle(capture_dir: Path) -> list[dict]:
     return joints
 
 
+def capture_inventory_errors(source: Path, config: dict, joints: list[dict]) -> list[str]:
+    """Check coverage against the selected rig, independently of the rendered rows."""
+    subject = json.loads((source / config["subject"]).read_text())
+    expected = {(mode, bone["name"], limit)
+                for mode in config["legacy_scenes"]
+                for bone in subject["bones"] for limit in ("min", "max")}
+    counts = Counter((row["mode"], row["joint"], row["limit"]) for row in joints)
+    errors = [] if expected else ["empty expected joint-limit capture inventory"]
+    for key in sorted(expected | counts.keys()):
+        label = "/".join(key)
+        if key not in expected:
+            errors.append(f"{label}: unexpected capture")
+        if counts[key] == 0:
+            errors.append(f"{label}: missing capture")
+        elif counts[key] > 1:
+            errors.append(f"{label}: duplicate capture ({counts[key]} observations)")
+    return errors
+
+
 def suite(source: Path, output: Path, *, announce: bool = True,
           character: str = "trenchcoat") -> dict:
     from body_driver import read_manifest
@@ -252,6 +272,8 @@ def suite(source: Path, output: Path, *, announce: bool = True,
     errors = [f"{item['mode']}/{item['joint']}/{item['limit']}: "
               f"{item.get('error', str(item['gap_pixels']) + ' background pixels')}"
               for item in joints if not item["passed"]]
+    inventory_errors = capture_inventory_errors(source, config, joints)
+    errors.extend(inventory_errors)
     cases["5"] = {"name": LABELS["5"], "passed": not errors, "errors": errors}
     result = {"timestamp_utc": datetime.now(ZoneInfo("UTC")).isoformat(),
               "tests": cases, "joints": joints, "samples": observed["samples"],
@@ -277,6 +299,8 @@ def suite(source: Path, output: Path, *, announce: bool = True,
         for number, case in cases.items():
             print(f"{'PASS' if case['passed'] else 'FAIL'} test {number}: {case['name']} "
                   f"({len(case['errors'])} failures)", flush=True)
+        for error in inventory_errors:
+            print(f"FAIL test 5 {error}", flush=True)
         for item in joints:
             print(f"{'PASS' if item['passed'] else 'FAIL'} test 5 "
                   f"{item['mode']}/{item['joint']}/{item['limit']} "

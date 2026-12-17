@@ -20,10 +20,11 @@ start their own X server. Since #47 their lightweight fixtures supply a fixed
 daytime clock. Real rendering still observes the 23:55–03:00 America/New_York
 quiet hours. The PNG controls create tiny captures without Godot or artwork.
 
-This is the local test portion of issue #40. The current CI job lists four
-Python modules explicitly and does not run full discovery. Updating that job
-requires separate workflow review. Run the renderer and mutation gates
-separately to verify those paths.
+On every pull request and push to `master`, the `test-and-lint` job runs this
+same discovery command with the runner's temporary directory as `--temp-root`.
+The harness lifecycle tests require a working Xvfb. Discovery also covers
+source provenance and mutant runner controls. Run the rendered and live
+mutation gates separately as described below.
 
 Run the rendered gates only in a disposable checkout. The all-mutants wrapper
 writes tracked char2 reports inside its checkout even with a private `TMPDIR`.

@@ -1,25 +1,28 @@
 ---
 name: toon2d-runtime-animation
-version: 0.1.0
+metadata:
+  version: "0.1.0"
 description: Build and verify runtime-animated 2D game characters (cutout/skeletal, low-res pixel with runtime rotation, mesh-deform, lifelike AI-art busts) that react to gameplay instead of playing fixed frames - FK + 2-bone IK feet that never skate, spring secondary motion, state machine with crossfades, a parameter face (blink, look-at, lip-flap, expressions), anti-puppet layers - plus scripts that lint, validate, headlessly capture GIFs and score foot slip, joint gaps, idle liveliness and expressions. Use when making a 2D character playable/animated from a pose sheet or AI art, choosing between rigging, frame-by-frame and pre-rendered 3D, fixing a character that looks puppety, skates, gaps, pops or blurs, or reviewing 2D character animation critically. Engine-agnostic (vanilla JS reference, Godot notes).
 ---
 
 # toon2d runtime animation
 
-Goal: a character that **reacts** (to speed, landings, hits, where it looks, what it feels) and still reads as
-*drawn*, not as a paper puppet. The bar is SoR4 / Hades / Children of Morta / Rogue Legacy / Axiom Verge, and
-it must beat 90s fixed-frame fighters on reactivity. Everything here was learned by building it and
-measuring it; the scripts prove a result instead of trusting a screenshot.
+Draw a distinct character that stays readable as it reacts to the game. Preserve strong existing artwork.
+Use the runtime for timing, joint positions, foot contacts, expression and secondary motion.
 
-## Workflow (do these in order)
+## Workflow
 
-0. **Check the environment once**: `node <skill>/scripts/doctor.mjs` (Node ≥ 22, finds a Chromium-based
-   browser, smoke-launches it). Fix what it reports before building.
-1. **Pick the pipeline** (table below; detail in [reference/pipelines.md](reference/pipelines.md)).
-2. **Copy the starter**: `cp -r <skill>/templates/starter <project>`. It already passes every check; keep
-   it passing while you change it. Read [reference/runtime-core.md](reference/runtime-core.md) before editing the engine.
-3. **Bring in the art** with the recipe for your pipeline (sheet → `parts.json` via `scripts/sheet-markers.mjs`,
-   bone lengths from the markers, palette merged, face anchor placed).
+0. **Check the environment** with `node <skill>/scripts/doctor.mjs` for the supplied tools.
+1. **Design at play size.** For new art, read [the art guide](reference/our-style.md) first. Draw the
+   profile and one characteristic action against the actual scene. Keep that silhouette and lighting as your target.
+2. **Choose the animation technique** below. Use [the decision guide](reference/pipelines.md) for hybrids.
+   For a new runtime project, copy `templates/starter/` into an empty project or bring the needed modules into
+   an existing game. The sample drawing is replaceable. Keep your character's proportions, adapt the rig and
+   preserve the [capture interface](reference/harness-contract.md). Read [the runtime notes](reference/runtime-core.md)
+   before changing the engine.
+3. **Attach the artwork** using the chosen recipe. Use `scripts/sheet-markers.mjs` for a parts sheet.
+   For original code-drawn art, use the live joints and the character's own contour, palette and face anchors.
+   Check the result against the initial drawing while running in both directions.
 4. **Gate continuously**: `node <skill>/scripts/lint.mjs <project>` then
    `node <skill>/scripts/score.mjs <project> --out <project>/shots` (all checks must PASS).
    After any jump/pose change also run `node <skill>/scripts/takeoff.mjs <project>` (take-off lean and crouch depth;
@@ -42,10 +45,11 @@ need a Chrome/Chromium binary (auto-found, or set `CHROME_PATH`).
 | Source / need | Pipeline | Recipe |
 |---|---|---|
 | Side-view parts or pose sheet, toon/flat art, gameplay moveset | Cutout skeletal + IK | [recipe-cutout-skeletal.md](reference/recipe-cutout-skeletal.md) |
+| Hand-drawn pixel poses or action silhouettes | Draw the keys and select them from gameplay state | [drawn frames](reference/recipe-frame-by-frame-or-3d.md) |
 | Pixel art, want rotation without hand-drawing every angle | Low-res buffer + runtime rotation + integer upscale | [recipe-pixel-lowres.md](reference/recipe-pixel-lowres.md) |
 | Painterly / lifelike AI art, idle-heavy or small moveset | Mesh deform (skinned) | [recipe-mesh-deform-lifelike.md](reference/recipe-mesh-deform-lifelike.md) |
 | Lifelike face: dialogue bust, HUD live portrait, comms window, crew panel, interrogation close-up | F2: AI expression set + optical-flow morph, procedural blink/breath, eyes-only gaze wander (F4 talking hybrid tried, mostly rejected) | [recipe-lifelike-face-flow.md](reference/recipe-lifelike-face-flow.md) |
-| Big readable moves, art budget, or full lifelike moveset | Frame-by-frame or pre-rendered 3D | [recipe-frame-by-frame-or-3d.md](reference/recipe-frame-by-frame-or-3d.md) |
+| Many views or a large moveset | Frame-by-frame or pre-rendered 3D | [recipe-frame-by-frame-or-3d.md](reference/recipe-frame-by-frame-or-3d.md) |
 
 Hybrids are normal: rigged body + hand-drawn smear frames on attacks; frame-by-frame body + parameter face.
 

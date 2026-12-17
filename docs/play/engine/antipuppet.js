@@ -30,9 +30,13 @@ export function createOverlap() {
   return { head: spring(), arms: spring(), spine: spring() };
 }
 export function stepOverlap(o, accelX, accelY, dt, amount = 1) {
-  const head = stepSpring(o.head, -accelX * 0.0009 * amount + accelY * 0.0004 * amount, dt, 160, 12);
-  const arms = stepSpring(o.arms, accelX * 0.0016 * amount - accelY * 0.001 * amount, dt, 90, 9);
-  const spine = stepSpring(o.spine, -accelX * 0.0005 * amount, dt, 140, 14);
+  // Side-scrollers can launch at thousands of px/s². Give horizontal lag an
+  // angular budget so it cannot reverse the run lean or swing arms over the face.
+  // Vertical impulses (jump and landing) still use their own spring response.
+  const lag = Math.tanh(accelX / 500) * DEG;
+  const head = stepSpring(o.head, (-5 * lag + accelY * 0.0004) * amount, dt, 160, 12);
+  const arms = stepSpring(o.arms, (17 * lag - accelY * 0.001) * amount, dt, 90, 9);
+  const spine = stepSpring(o.spine, -3 * lag * amount, dt, 140, 14);
   return { head, arms, spine };
 }
 
@@ -44,7 +48,8 @@ export function stepTurnKick(kick, flipped, dt, rate = 7) {
 
 /** Face yaw for parallax: -1 toward camera, +1 toward profile. */
 export function faceYaw(speed01, turnKick) {
-  return clamp(-0.2 + 0.5 * speed01 - 1.2 * turnKick, -1, 1);
+  // Reach the renderers' one-eye profile at speed. The turn kick still leads a flip.
+  return clamp(-0.2 + 0.9 * speed01 - 1.2 * turnKick, -1, 1);
 }
 
 /** Step-hold: show a new body pose only every 1/fps s (anime "on 2s"). IK + root stay per-tick. */

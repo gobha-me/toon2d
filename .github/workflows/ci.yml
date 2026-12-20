@@ -34,12 +34,13 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         with:
           python-version: '3.12'
-      - name: Test cutout mutant runner
+      - name: Test cutout Python controls (requires Xvfb)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: prototypes/imagine-cutout/tests
         env:
           TMPDIR: ${{ runner.temp }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
+          command -v Xvfb >/dev/null || { echo 'Xvfb is required for cutout lifecycle tests' >&2; exit 1; }
           python -m pip install --no-cache-dir numpy==2.5.4 pillow==13.0.0
-          python -m unittest -v test_mutant_run_root_paths test_mutant_src_followups test_body_oracle test_mutant_character
+          python run_python_tests.py --temp-root "$TMPDIR"

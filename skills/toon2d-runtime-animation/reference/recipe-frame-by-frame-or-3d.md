@@ -10,6 +10,15 @@ Rigging is not always right. Choose:
 Keep it reactive anyway: drive frame-by-frame actions from the same state machine, add a parameter face on top,
 use IK only for foot plant correction, and scale playback by gameplay (speed, charge).
 
+### Hand-drawn pixels in a live game
+
+Block the silhouette in [the art guide](our-style.md) at the actual play size. Draw contact, compression,
+passing and flight for each lead leg on one grid. Mark the ground line and ankle in each key. Keep the
+near leg identifiable when it crosses the far leg. Choose the run phase by distance travelled so a
+speed change preserves the planted foot. Choose jump, fall, hit and recovery keys from gameplay events.
+Check the first moving frame, a mid-stride reversal and a landing before adding effects. Swap in hand-drawn
+keys only for the actions that benefit if the rest of the character uses a rig.
+
 **Pre-rendered 3D → sprites** when:
 - the moveset is large (dozens of moves) or needs 4-8 directions (Hades);
 - you need lifelike fidelity in gameplay. Paint over or use toon shading so it doesn't read as plastic;
